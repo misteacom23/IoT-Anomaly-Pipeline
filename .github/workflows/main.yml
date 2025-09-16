@@ -1,0 +1,17 @@
+name: Ship anomalies to Elastic
+on: [push]
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.10' }
+      - run: pip install -r requirements.txt
+      - name: POST detections
+        env:
+          ES_URL: ${{ http://localhost:9200 }}              # e.g. https://localhost:9200
+          ES_API_ID: ${{ -6hdUZkB_0Xr81X1eOl5 }}
+          ES_API_KEY: ${{ WETen4to1kNQm05Zq6n4Ng }}
+          ES_INDEX: anomalies-capstone
+        run: python .github/scripts/index_anomalies.py
