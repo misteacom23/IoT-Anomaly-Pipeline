@@ -54,5 +54,5 @@ def predict():
 # --- end added routes ---
 
 if __name__ == "__main__":
-    # Run on 5050 to match your simulator; you can still use `flask run --port 5050`.
+    # Run on 5050 to match your simulator
     app.run(host="0.0.0.0", port=5050)
