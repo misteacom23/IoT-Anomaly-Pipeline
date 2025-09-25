@@ -42,5 +42,17 @@ def infer():
         "latency_ms": int((time.time() - t0) * 1000)
     })
 
+# --- added for simulator compatibility ---
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"ok": True}), 200
+
+@app.route("/predict", methods=["POST"])
+def predict():
+    # Reuse the same logic as /infer
+    return infer()
+# --- end added routes ---
+
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8000)
+    # Run on 5050 to match your simulator; you can still use `flask run --port 5050`.
+    app.run(host="0.0.0.0", port=5050)
