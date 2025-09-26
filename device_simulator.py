@@ -2,7 +2,7 @@ import time, random, requests, os
 from dotenv import load_dotenv
 
 load_dotenv()
-API = os.getenv("API_URL", "http://localhost:5050/predict")  # default to 5050
+API = os.getenv("API_URL", "http://127.0.0.1:8000/predict")  # default to 5050
 
 ANOMALY_RATE = float(os.getenv("ANOMALY_RATE", "0.35"))  # try 0.35–0.6 for more True
 
