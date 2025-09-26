@@ -42,7 +42,7 @@ def infer():
         "latency_ms": int((time.time() - t0) * 1000)
     })
 
-# --- added for simulator compatibility ---
+# --- added routes for simulator ---
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({"ok": True}), 200
@@ -54,5 +54,5 @@ def predict():
 # --- end added routes ---
 
 if __name__ == "__main__":
-    # Run on 5050 to match your simulator
-    app.run(host="0.0.0.0", port=5050)
+    # Run on 8000 (matches your current server)
+    app.run(host="0.0.0.0", port=8000)
