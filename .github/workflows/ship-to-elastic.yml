@@ -1,0 +1,66 @@
+name: Ship anomalies to Elasticsearch
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  index:
+    runs-on: [self-hosted, elastic-win]  # change to elastic-linux if your runner is Linux
+    defaults:
+      run:
+        shell: powershell
+
+    env:
+      ES_URL:       ${{ secrets.ES_URL }}
+      ES_API_KEY:   ${{ secrets.ES_API_KEY }}
+      ES_INDEX:     ${{ secrets.ES_INDEX }}
+      VERIFY_TLS:   ${{ secrets.VERIFY_TLS }}
+      CA_CERT:      ${{ secrets.CA_CERT }}
+
+    steps:
+      - name: Allow scripts for this job
+        run: Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Start model API
+        run: |
+          Start-Process -FilePath "python" -ArgumentList "model_api.py" -WindowStyle Hidden
+          Start-Sleep -Seconds 5
+
+      - name: Simulate device and ship anomalies
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python .\device_simulator.py --es-url "$env:ES_URL" --es-index "$env:ES_INDEX" --verify-tls "$env:VERIFY_TLS"
+
+      - name: Smoke test index
+        run: |
+          $headers = @{ "Authorization" = "ApiKey $env:ES_API_KEY"; "Content-Type"="application/json" }
+          $body = '{"msg":"actions smoke test","@timestamp":"' + (Get-Date).ToString("s") + 'Z"}'
+          if ($env:CA_CERT -and $env:VERIFY_TLS -eq "true") {
+            curl -sS --cacert "$env:CA_CERT" -H $headers.Keys[0]+": "+$headers.Values[0] -H $headers.Keys[1]+": "+$headers.Values[1] `
+              -X POST "$env:ES_URL/$($env:ES_INDEX)/_doc" -d $body
+          } else {
+            curl -k -sS -H $headers.Keys[0]+": "+$headers.Values[0] -H $headers.Keys[1]+": "+$headers.Values[1] `
+              -X POST "$env:ES_URL/$($env:ES_INDEX)/_doc" -d $body
+          }
