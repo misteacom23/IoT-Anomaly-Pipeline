@@ -1,3 +1,16 @@
+# device_simulator.py (top)
+import os, argparse
+
+def get_cfg():
+    p = argparse.ArgumentParser()
+    p.add_argument("--es-url", default=os.environ.get("ES_URL"))
+    p.add_argument("--es-index", default=os.environ.get("ES_INDEX", "iot-alerts-*"))
+    p.add_argument("--verify-tls", default=os.environ.get("VERIFY_TLS", "true"))
+    args = p.parse_args()
+    if not args.es_url:
+        raise SystemExit("ES_URL missing")
+    return args
+
 import time, random, requests, os
 from dotenv import load_dotenv
 
