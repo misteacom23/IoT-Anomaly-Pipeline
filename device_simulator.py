@@ -1,9 +1,19 @@
 import time, random, requests, os
 from dotenv import load_dotenv
+from elasticsearch import Elasticsearch
 
-load_dotenv()
+ES = Elasticsearch(
+    "http://localhost:9200",
+    basic_auth=("device", "Password123")
+)
+INDEX_NAME = "iot_simulator"
+# filepath: c:\Dashboard\IoT-Anomaly-Pipeline\device_simulator.py
+# ...existing code...
+
+# ...existing code...
 API = os.getenv("API_URL", "http://127.0.0.1:8000/predict")  # default to 5050
-
+#https://your_deployment_url
+#MlBYWG5wa0I0eExXUFBTamJlZjM6OURBbU5tYmdRR2oxR1ZxNWtRZnBTZw==
 ANOMALY_RATE = float(os.getenv("ANOMALY_RATE", "0.35"))  # try 0.35–0.6 for more True
 
 def make_sample():
@@ -44,6 +54,8 @@ while True:
     try:
         r = requests.post(API, json=sample, timeout=2)
         print("sent:", sample, " got:", r.json())
+        # Send to Elasticsearch
+        ES.index(index=INDEX_NAME, document={**sample, "result": r.json()})
     except Exception as e:
         print("API not ready yet:", e)
     i += 1
