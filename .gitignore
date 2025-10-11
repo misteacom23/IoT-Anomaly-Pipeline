@@ -5,3 +5,16 @@ __pycache__/
 *.pyc
 .env
 .env
+__pycache__/
+*.pyc
+venv/
+.venv/
+detections/*.ndjson
+detections/*.jsonl
+*.pcap
+malicious_flows_detected.csv
+models/*.pkl
+models/*.joblib
+from
+import
+PY
