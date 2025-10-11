@@ -1,3 +1,7 @@
+from pathlib import Path
+DATA_PATH = Path(__file__).parent / "conn.log.labeled"
+assert DATA_PATH.exists(), f"Dataset not found at: {DATA_PATH}"
+
 import re
 import numpy as np
 import pandas as pd
@@ -54,7 +58,7 @@ def load_conn_fix_tail(path):
     df = pd.concat([first_part.reset_index(drop=True), tp_lab_df.reset_index(drop=True)], axis=1)
     return df
 
-df = load_conn_fix_tail("/content/conn.log.labeled")
+df = load_conn_fix_tail(str(DATA_PATH))
 #Big dataset, switch if using the small one
 #df = load_conn_fix_tail("/content/Bigconn.log.labeled.txt")
 

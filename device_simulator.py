@@ -1,43 +1,36 @@
 import time, random, requests, os
 from dotenv import load_dotenv
-from elasticsearch import Elasticsearch
 
-ES = Elasticsearch(
-    "http://localhost:9200",
-    basic_auth=("device", "Password123")
-)
-INDEX_NAME = "iot_simulator"
-# filepath: c:\Dashboard\IoT-Anomaly-Pipeline\device_simulator.py
-# ...existing code...
+# ES disabled by default; no hard import
+DISABLE_ES = os.getenv("DISABLE_ES", "1") == "1"
+try:
+    from elasticsearch import Elasticsearch
+except Exception:
+    Elasticsearch = None
+USE_ES = (not DISABLE_ES) and (Elasticsearch is not None)
 
-# ...existing code...
-API = os.getenv("API_URL", "http://127.0.0.1:8000/predict")  # default to 5050
-#https://your_deployment_url
-#MlBYWG5wa0I0eExXUFBTamJlZjM6OURBbU5tYmdRR2oxR1ZxNWtRZnBTZw==
-ANOMALY_RATE = float(os.getenv("ANOMALY_RATE", "0.35"))  # try 0.35–0.6 for more True
+load_dotenv()
+API = os.getenv("API_URL", "http://127.0.0.1:8000/predict")
+ANOMALY_RATE = float(os.getenv("ANOMALY_RATE", "0.35"))  # 0.35–0.6 is nice for demos
 
-def make_sample():
-    if random.random() < ANOMALY_RATE:
-        return c2_like_sample()
-    return normal_sample()
+if USE_ES:
+    ES_URL = os.getenv("ES_URL", "http://localhost:9200")
+    ES_INDEX = os.getenv("ES_INDEX", "iot-alerts-sim")
+    es = Elasticsearch(ES_URL)
+    print(f"[ES] Connected to {ES_URL}, index={ES_INDEX}")
+else:
+    es = None
 
-
-# device_simulator.py — make 'normal' match the training distribution better
 def normal_sample():
     return {
-        # short flows are normal in your data
         "duration": round(random.uniform(0.003, 0.12), 3),
-        # small byte counts are common; keep a little variability
         "orig_bytes": random.choice([48, 64, 96, 128, 256]),
         "resp_bytes": random.choice([48, 64, 96, 256, 512, 1500, 3000]),
-        # very few packets is normal; sometimes spikes a bit
         "pkts": random.choices([1, 2, 3, 4, 5, 8, 12], weights=[25,30,20,10,8,4,3])[0],
-        # mostly UDP in your set
         **({"proto_TCP": 0, "proto_UDP": 1} if random.random() < 0.85
            else {"proto_TCP": 1, "proto_UDP": 0})
     }
 
-# Keep c2_like_sample() clearly out-of-distribution (longer duration, more pkts, bigger resp_bytes)
 def c2_like_sample():
     return {
         "duration": round(random.uniform(0.5, 2.0), 3),
@@ -49,14 +42,23 @@ def c2_like_sample():
     }
 
 i = 0
+print(f"[sim] Starting device simulator. Sending to API: {API}")
+if not USE_ES:
+    print("[sim] Elasticsearch output disabled (DISABLE_ES=1).")
+
 while True:
     sample = c2_like_sample() if i % 8 == 0 else normal_sample()
     try:
         r = requests.post(API, json=sample, timeout=2)
-        print("sent:", sample, " got:", r.json())
-        # Send to Elasticsearch
-        ES.index(index=INDEX_NAME, document={**sample, "result": r.json()})
+        resp = r.json()
+        print("sent:", sample, " got:", resp)
+
+        if USE_ES and es:
+            doc = {**sample, **resp}
+            es.index(index=ES_INDEX, document=doc)
+
     except Exception as e:
         print("API not ready yet:", e)
+
     i += 1
     time.sleep(2)
