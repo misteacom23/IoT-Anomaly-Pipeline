@@ -11,11 +11,11 @@ Examples:
   sudo python run_all_fixed.py --iface wlan0 --seconds 20 --model models/iso6.pkl \
     --elastic-url http://<ES_HOST>:9200 --index anomalies-capstone --api-key <API_KEY>
 """
-import argparse, datetime as dt, os, sys, subprocess, shlex, json, tempfile
+import argparse, datetime as dt, os, sys, subprocess, shlex, json, tempfile, time
 from pathlib import Path
 
 def ensure_root_or_reexec():
-    if os.name != "nt" and os.geteuid() != 0:
+    if os.name != "nt" and hasattr(os, "geteuid") and os.geteuid() != 0:
         print("🔐 Elevating with sudo for tcpdump capture...")
         os.execvp("sudo", ["sudo", sys.executable] + sys.argv)
 
@@ -45,12 +45,24 @@ def main():
     pcap_dir = (repo / args.pcap_dir); pcap_dir.mkdir(parents=True, exist_ok=True)
     det_dir  = (repo / args.detections_dir); det_dir.mkdir(parents=True, exist_ok=True)
 
-    stamp = dt.datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     pcap_path = pcap_dir / f"traffic_{args.iface}_{stamp}.pcap"
+    out_path = det_dir / f\"out_{stamp}.ndjson\"
 
     ensure_root_or_reexec()
     print(f"🌐 Capturing {args.seconds}s on {args.iface} -> {pcap_path}")
-    run(f"timeout {args.seconds}s tcpdump -i {args.iface} -w {shlex.quote(str(pcap_path))}")
+    # Cross-platform: start tcpdump, sleep N seconds, then terminate
+    print("⏱ Starting tcpdump…")
+    proc = subprocess.Popen(["tcpdump", "-i", args.iface, "-w", str(pcap_path)])
+    try:
+        time.sleep(args.seconds)
+    finally:
+        print("⏹ Stopping tcpdump…")
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except Exception:
+            proc.kill()
 
     model_path = repo / args.model
     if not model_path.exists():
@@ -60,7 +72,7 @@ def main():
     py = str(venv_py) if venv_py.exists() else sys.executable
 
     print("🧠 Scoring PCAP with Isolation Forest…")
-    run([py, "predict_from_pcap.py", "--pcap", str(pcap_path), "--model", str(model_path)])
+    run([py, "predict_from_pcap.py", "--pcap", str(pcap_path), "--model", str(model_path), "--out", str(out_path)])
 
     nd = newest_ndjson(det_dir)
     if not nd:
