@@ -47,7 +47,8 @@ def main():
 
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     pcap_path = pcap_dir / f"traffic_{args.iface}_{stamp}.pcap"
-    out_path = det_dir / f\"out_{stamp}.ndjson\"
+    out_path = det_dir / f"out_{stamp}.ndjson"
+    out_path = det_dir / f"out_{stamp}.ndjson"
 
     ensure_root_or_reexec()
     print(f"🌐 Capturing {args.seconds}s on {args.iface} -> {pcap_path}")
